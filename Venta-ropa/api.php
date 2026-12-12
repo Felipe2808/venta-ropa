@@ -1,6 +1,40 @@
 <?php
 require 'config.php';
+require 'categorias.php';
 header('Content-Type: application/json; charset=utf-8');
+
+// Valida los datos del formulario de producto (alta y edición).
+function leerProductoEntrada(array $d): array
+{
+  $prefijos = [];
+  foreach (categorias_tienda() as $clave => $categoria) {
+    $prefijos[$clave] = $categoria['prefijo'];
+  }
+  $categoria = strtolower(trim((string) ($d['categoria'] ?? '')));
+  $nombre = trim((string) ($d['nombre'] ?? ''));
+  $precioEntrada = $d['precio'] ?? null;
+  $stockEntrada = filter_var($d['stock'] ?? null, FILTER_VALIDATE_INT);
+
+  if (!isset($prefijos[$categoria])) {
+    return ['error' => 'Selecciona una categoría válida'];
+  }
+  if (!preg_match('/^.{1,80}$/u', $nombre)) {
+    return ['error' => 'Escribe un nombre de hasta 80 caracteres'];
+  }
+  if (!is_numeric($precioEntrada) || (float) $precioEntrada <= 0 || (float) $precioEntrada > 99999999.99) {
+    return ['error' => 'Escribe un precio mayor que cero y válido'];
+  }
+  if ($stockEntrada === false || $stockEntrada < 0 || $stockEntrada > 2147483647) {
+    return ['error' => 'Las existencias iniciales deben ser un número entero igual o mayor que cero'];
+  }
+
+  return [
+    'prefijo' => $prefijos[$categoria],
+    'nombre' => $nombre,
+    'precio' => round((float) $precioEntrada, 2),
+    'stock' => $stockEntrada,
+  ];
+}
 if (empty($_SESSION['ok'])) { http_response_code(401); die(json_encode(['error'=>'Sesión expirada'])); }
 $d = json_decode(file_get_contents('php://input'), true) ?: [];
 $a = $d['a'] ?? '';
@@ -13,6 +47,17 @@ if ($a === 'estado') {
     $v = $pdo->query("SELECT COALESCE(SUM(total),0) FROM movimientos WHERE tipo='venta' AND DATE(fecha)=CURDATE()")->fetchColumn();
     $m = $pdo->query("SELECT m.*, p.nombre, p.sku FROM movimientos m JOIN productos p ON p.id=m.producto_id ORDER BY m.id DESC LIMIT 10")->fetchAll();
     $consultasCorrectas = is_array($p) && $t !== false && $v !== false && is_array($m);
+    $conteos = [];
+    foreach (categorias_tienda() as $claveCategoria => $categoria) {
+      $conteos[$claveCategoria] = 0;
+    }
+    if (is_array($p)) {
+      foreach ($p as $indice => $producto) {
+        $claveCategoria = categoria_de_sku($producto['sku']);
+        $p[$indice]['categoria'] = $claveCategoria;
+        $conteos[$claveCategoria]++;
+      }
+    }
     if ($consultasCorrectas) {
       finalizarTransaccion($pdo, true);
     } else {
@@ -27,7 +72,7 @@ if ($a === 'estado') {
     echo json_encode(['error' => 'No se pudo consultar el inventario']);
     exit;
   }
-  echo json_encode(['productos'=>$p,'piezas'=>$t['piezas'],'valor'=>$t['valor'],'ventas_hoy'=>$v,'movimientos'=>$m]);
+  echo json_encode(['productos'=>$p,'categorias'=>$conteos,'piezas'=>$t['piezas'],'valor'=>$t['valor'],'ventas_hoy'=>$v,'movimientos'=>$m]);
   exit;
 }
 
@@ -56,37 +101,15 @@ if ($a === 'producto') {
 }
 
 if ($a === 'crear_producto') {
-  $categorias = [
-    'vestido' => 'VES',
-    'blusa' => 'BLU',
-    'legging' => 'LEG',
-    'bufanda' => 'BUF',
-    'otro' => 'PRO'
-  ];
-  $categoria = strtolower(trim((string) ($d['categoria'] ?? '')));
-  $nombre = trim((string) ($d['nombre'] ?? ''));
-  $precioEntrada = $d['precio'] ?? null;
-  $stockEntrada = filter_var($d['stock'] ?? null, FILTER_VALIDATE_INT);
-
-  if (!isset($categorias[$categoria])) {
-    echo json_encode(['error' => 'Selecciona una categoría válida']);
+  $datos = leerProductoEntrada($d);
+  if (isset($datos['error'])) {
+    echo json_encode(['error' => $datos['error']]);
     exit;
   }
-  if (!preg_match('/^.{1,80}$/u', $nombre)) {
-    echo json_encode(['error' => 'Escribe un nombre de hasta 80 caracteres']);
-    exit;
-  }
-  if (!is_numeric($precioEntrada) || (float) $precioEntrada <= 0 || (float) $precioEntrada > 99999999.99) {
-    echo json_encode(['error' => 'Escribe un precio mayor que cero y válido']);
-    exit;
-  }
-  if ($stockEntrada === false || $stockEntrada < 0 || $stockEntrada > 2147483647) {
-    echo json_encode(['error' => 'Las existencias iniciales deben ser un número entero igual o mayor que cero']);
-    exit;
-  }
-
-  $prefijo = $categorias[$categoria];
-  $precio = round((float) $precioEntrada, 2);
+  $prefijo = $datos['prefijo'];
+  $nombre = $datos['nombre'];
+  $precio = $datos['precio'];
+  $stockEntrada = $datos['stock'];
 
   try {
     iniciarTransaccionSerializable($pdo);
@@ -129,6 +152,40 @@ if ($a === 'crear_producto') {
       http_response_code(500);
       echo json_encode(['error' => 'No se pudo guardar el producto']);
     }
+  }
+  exit;
+}
+
+if ($a === 'editar_producto') {
+  $datos = leerProductoEntrada($d);
+  if (isset($datos['error'])) {
+    echo json_encode(['error' => $datos['error']]);
+    exit;
+  }
+  $skuOriginal = trim((string) ($d['sku'] ?? ''));
+  if ($skuOriginal === '') {
+    echo json_encode(['error' => 'Selecciona un producto válido']);
+    exit;
+  }
+
+  try {
+    iniciarTransaccionSerializable($pdo);
+    // La rutina actualiza nombre, precio y stock; si cambia la categoría renueva la clave.
+    $editar = $pdo->prepare('CALL sp_producto_editar(?, ?, ?, ?, ?)');
+    $editar->execute([$skuOriginal, $datos['prefijo'], $datos['nombre'], $datos['precio'], $datos['stock']]);
+    $resultado = $editar->fetch();
+    $editar->closeCursor();
+    if (!$resultado || (int) $resultado['ok'] !== 1) {
+      finalizarTransaccion($pdo, false);
+      echo json_encode(['error' => $resultado['error'] ?? 'No se pudo actualizar el producto']);
+      exit;
+    }
+    finalizarTransaccion($pdo, true);
+    echo json_encode(['ok' => true, 'sku' => $resultado['sku'], 'msg' => 'Producto actualizado']);
+  } catch (PDOException $e) {
+    finalizarTransaccion($pdo, false);
+    http_response_code(500);
+    echo json_encode(['error' => 'No se pudo actualizar el producto']);
   }
   exit;
 }
