@@ -2,8 +2,38 @@
 session_start();
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-  if (($_POST['usuario'] ?? '') === 'admin' && ($_POST['clave'] ?? '') === '1234') {
+  $usuario = trim((string) ($_POST['usuario'] ?? ''));
+  $clave = (string) ($_POST['clave'] ?? '');
+  // Los usuarios se crean en la base de datos: se valida abriendo una conexión con ellos.
+  $hostValido = null;
+  if ($usuario !== '') {
+    foreach (['localhost', '127.0.0.1'] as $host) {
+      try {
+        $prueba = new PDO("mysql:host=$host;dbname=tienda_ropa;charset=utf8mb4", $usuario, $clave, [
+          PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+          PDO::ATTR_TIMEOUT => 5,
+        ]);
+        $prueba = null;
+        $hostValido = $host;
+        break;
+      } catch (PDOException $e) {
+        $hostValido = null;
+      }
+    }
+  }
+  if ($hostValido !== null) {
     $_SESSION['ok'] = true;
+    $_SESSION['db_user'] = $usuario;
+    $_SESSION['db_pass'] = $clave;
+    $_SESSION['db_host'] = $hostValido;
+    header('Location: index.php'); exit;
+  }
+  // Acceso de respaldo del administrador de la tienda.
+  if ($usuario === 'admin' && $clave === '1234') {
+    $_SESSION['ok'] = true;
+    $_SESSION['db_user'] = 'root';
+    $_SESSION['db_pass'] = '';
+    $_SESSION['db_host'] = 'localhost';
     header('Location: index.php'); exit;
   }
   $error = 'Usuario o contraseña incorrectos';

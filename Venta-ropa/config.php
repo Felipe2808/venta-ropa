@@ -11,9 +11,10 @@ if (session_status() === PHP_SESSION_NONE) {
 // Si la sesión no tiene credenciales, usa los valores por defecto
 $dbUser = $_SESSION['db_user'] ?? 'root';
 $dbPass = $_SESSION['db_pass'] ?? '';
+$dbHost = $_SESSION['db_host'] ?? 'localhost';
 
 try {
-    $pdo = new PDO('mysql:host=localhost;dbname=tienda_ropa;charset=utf8mb4', $dbUser, $dbPass, [
+    $pdo = new PDO("mysql:host=$dbHost;dbname=tienda_ropa;charset=utf8mb4", $dbUser, $dbPass, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
     ]);

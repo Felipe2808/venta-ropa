@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $pdo->prepare('CALL sp_admin_usuario_crear(?, ?, ?, ?, ?)');
             $stmt->execute([
                 trim((string) ($_POST['usuario'] ?? '')),
-                $_POST['host'] ?? 'localhost',
+                'localhost',
                 (string) ($_POST['clave'] ?? ''),
                 $_POST['rol'] ?? 'ventas',
                 $opciones,
@@ -73,7 +73,7 @@ $permisos = [
 <html lang="es"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Usuarios MySQL</title>
+<title>Usuarios</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -82,7 +82,7 @@ $permisos = [
 <?php $navLinks = []; include 'header.php'; ?>
 <main class="wrap">
   <section class="card">
-    <h2>Usuarios MySQL</h2>
+    <h2>Usuarios</h2>
     <p class="sub">Conectado como <?= htmlspecialchars(explode('@', (string) $cuenta)[0], ENT_QUOTES) ?></p>
 
     <?php if ($flash): ?>
@@ -95,14 +95,6 @@ $permisos = [
         <div>
           <label class="lbl" for="usuario">Usuario</label>
           <input id="usuario" name="usuario" placeholder="ej. vendedor_1" maxlength="80" required>
-        </div>
-        <div>
-          <label class="lbl" for="host">Host</label>
-          <select id="host" name="host">
-            <option value="localhost" selected>localhost</option>
-            <option value="127.0.0.1">127.0.0.1</option>
-            <option value="%">%</option>
-          </select>
         </div>
         <div class="full">
           <label class="lbl" for="clave">Contraseña</label>
@@ -130,7 +122,10 @@ $permisos = [
         </div>
       </fieldset>
 
-      <button class="btn block" type="submit" style="margin-top:14px">Crear usuario MySQL</button>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+        <button class="btn" type="submit">Crear usuario</button>
+        <a class="btn ghost" href="index.php">Regresar a inventario</a>
+      </div>
     </form>
   </section>
 
