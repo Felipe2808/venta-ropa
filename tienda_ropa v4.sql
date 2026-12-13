@@ -39,7 +39,7 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_admin_usuarios_listar` ()  READS
   ORDER BY User, Host;
 END$$
 
-CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_admin_usuario_crear` (IN `p_usuario` VARCHAR(80), IN `p_host` VARCHAR(255), IN `p_clave` VARCHAR(255), IN `p_rol` VARCHAR(16), IN `p_opciones` VARCHAR(255))  MODIFIES  DATA SQL SECURITY INVOKER BEGIN
+CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_admin_usuario_crear` (IN `p_usuario` VARCHAR(80), IN `p_host` VARCHAR(255), IN `p_clave` VARCHAR(255), IN `p_rol` VARCHAR(16), IN `p_opciones` VARCHAR(255))  MODIFIES SQL DATA SQL SECURITY INVOKER BEGIN
   DECLARE v_cuenta VARCHAR(288);
   DECLARE v_privilegios VARCHAR(255) DEFAULT '';
   DECLARE v_puede BOOLEAN DEFAULT FALSE;
@@ -169,7 +169,7 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_admin_usuario_crear` (IN `p_usua
          CONCAT('Usuario ', p_usuario, ' creado correctamente.') AS mensaje;
 END$$
 
-CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_admin_usuario_eliminar` (IN `p_usuario` VARCHAR(80), IN `p_host` VARCHAR(255))  MODIFIES  DATA SQL SECURITY INVOKER BEGIN
+CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_admin_usuario_eliminar` (IN `p_usuario` VARCHAR(80), IN `p_host` VARCHAR(255))  MODIFIES SQL DATA SQL SECURITY INVOKER BEGIN
   DECLARE v_cuenta VARCHAR(400);
   DECLARE v_puede BOOLEAN DEFAULT FALSE;
 
@@ -245,7 +245,7 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_movimientos_recientes` ()  READS
   LIMIT 10;
 END$$
 
-CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_movimiento_registrar` (IN `p_sku` VARCHAR(20), IN `p_tipo` VARCHAR(10), IN `p_cantidad` INT)  MODIFIES  DATA SQL SECURITY INVOKER BEGIN
+CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_movimiento_registrar` (IN `p_sku` VARCHAR(20), IN `p_tipo` VARCHAR(10), IN `p_cantidad` INT)  MODIFIES SQL DATA SQL SECURITY INVOKER BEGIN
   DECLARE v_existe INT DEFAULT 0;
   DECLARE v_id INT;
   DECLARE v_nombre VARCHAR(80);
@@ -299,7 +299,7 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_producto_buscar` (IN `p_sku` VAR
   LIMIT 1;
 END$$
 
-CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_producto_crear` (IN `p_prefijo` VARCHAR(3), IN `p_nombre` VARCHAR(80), IN `p_precio` DECIMAL(10,2), IN `p_stock` INT)  MODIFIES  DATA SQL SECURITY INVOKER BEGIN
+CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_producto_crear` (IN `p_prefijo` VARCHAR(3), IN `p_nombre` VARCHAR(80), IN `p_precio` DECIMAL(10,2), IN `p_stock` INT)  MODIFIES SQL DATA SQL SECURITY INVOKER BEGIN
   DECLARE v_sku VARCHAR(20);
   DECLARE v_producto_id INT;
 
@@ -320,7 +320,7 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_producto_crear` (IN `p_prefijo` 
   SELECT 1 AS ok, v_sku AS sku, p_nombre AS nombre;
 END$$
 
-CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_producto_editar` (IN `p_sku_anterior` VARCHAR(20), IN `p_prefijo` VARCHAR(3), IN `p_nombre` VARCHAR(80), IN `p_precio` DECIMAL(10,2), IN `p_stock` INT)  MODIFIES  DATA SQL SECURITY INVOKER BEGIN
+CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_producto_editar` (IN `p_sku_anterior` VARCHAR(20), IN `p_prefijo` VARCHAR(3), IN `p_nombre` VARCHAR(80), IN `p_precio` DECIMAL(10,2), IN `p_stock` INT)  MODIFIES SQL DATA SQL SECURITY INVOKER BEGIN
   DECLARE v_existe INT DEFAULT 0;
   DECLARE v_id INT;
   DECLARE v_sku VARCHAR(20);
@@ -367,7 +367,7 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_producto_editar` (IN `p_sku_ante
   END IF;
 END$$
 
-CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_producto_eliminar` (IN `p_sku` VARCHAR(20))  MODIFIES  DATA SQL SECURITY INVOKER BEGIN
+CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_producto_eliminar` (IN `p_sku` VARCHAR(20))  MODIFIES SQL DATA SQL SECURITY INVOKER BEGIN
   DECLARE v_existe INT DEFAULT 0;
   DECLARE v_id INT;
   DECLARE v_nombre VARCHAR(80);
@@ -745,7 +745,8 @@ ALTER TABLE `movimientos`
 -- Indices de la tabla `productos`
 --
 ALTER TABLE `productos`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD UNIQUE KEY `sku` (`sku`);
 
 --
 -- AUTO_INCREMENT de las tablas volcadas
